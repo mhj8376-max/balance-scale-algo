@@ -1,0 +1,546 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>알고리즘 효율성 비교 시뮬레이터</title>
+    <style>
+        :root {
+            --primary: #2563eb;
+            --primary-hover: #1d4ed8;
+            --success: #16a34a;
+            --danger: #dc2626;
+            --bg-gray: #f8fafc;
+            --box-default: #e2e8f0;
+            --box-active: #93c5fd;
+            --box-fake: #ef4444;
+            --box-discarded: #cbd5e1;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            background-color: var(--bg-gray);
+            margin: 0;
+            padding: 20px;
+            color: #1e293b;
+        }
+
+        .container {
+            max-width: 960px;
+            margin: 0 auto;
+            background: #ffffff;
+            padding: 24px;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1);
+        }
+
+        h1 {
+            font-size: 1.5rem;
+            text-align: center;
+            margin-top: 0;
+            color: #0f172a;
+        }
+
+        .controls {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 16px;
+            background: #f1f5f9;
+            padding: 16px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+        }
+
+        .control-group {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .control-group label {
+            font-size: 0.875rem;
+            font-weight: 600;
+        }
+
+        input[type="number"], select {
+            padding: 8px 12px;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            font-size: 0.95rem;
+        }
+
+        .btn-group {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            grid-column: 1 / -1;
+            justify-content: center;
+            margin-top: 8px;
+        }
+
+        button {
+            padding: 8px 16px;
+            border: none;
+            border-radius: 6px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        button.primary { background-color: var(--primary); color: white; }
+        button.primary:hover { background-color: var(--primary-hover); }
+        button.secondary { background-color: #64748b; color: white; }
+        button.secondary:hover { background-color: #475569; }
+        button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+        .dashboard {
+            display: flex;
+            justify-content: space-around;
+            background: #eff6ff;
+            border: 1px solid #bfdbfe;
+            border-radius: 8px;
+            padding: 12px;
+            margin-bottom: 20px;
+            font-size: 0.95rem;
+            font-weight: 600;
+        }
+
+        .dashboard span {
+            color: var(--primary);
+        }
+
+        /* 양팔저울 SVG 영역 */
+        .scale-area {
+            position: relative;
+            width: 100%;
+            height: 340px;
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            overflow: hidden;
+        }
+
+        svg {
+            width: 100%;
+            height: 100%;
+        }
+
+        /* 상자 목록 시각화 영역 */
+        .boxes-status-section {
+            margin-top: 20px;
+        }
+
+        .boxes-status-section h3 {
+            font-size: 1rem;
+            margin-bottom: 8px;
+        }
+
+        .boxes-container {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            max-height: 160px;
+            overflow-y: auto;
+            padding: 12px;
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+        }
+
+        .box-item {
+            width: 32px;
+            height: 32px;
+            border-radius: 4px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.75rem;
+            font-weight: bold;
+            background-color: var(--box-default);
+            border: 1px solid #94a3b8;
+            transition: all 0.3s ease;
+        }
+
+        .box-item.active { background-color: var(--box-active); border-color: var(--primary); }
+        .box-item.discarded { background-color: var(--box-discarded); opacity: 0.25; }
+        .box-item.fake { background-color: var(--box-fake); color: white; border-color: #b91c1c; }
+
+        .log-box {
+            margin-top: 16px;
+            padding: 12px;
+            background: #1e293b;
+            color: #f8fafc;
+            border-radius: 6px;
+            font-family: monospace;
+            font-size: 0.9rem;
+            min-height: 24px;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>⚖️ 알고리즘 효율성 비교: 가벼운 상자 찾기</h1>
+
+    <div class="controls">
+        <div class="control-group">
+            <label for="boxCount">상자 개수 (2~100):</label>
+            <input type="number" id="boxCount" value="7" min="2" max="100">
+        </div>
+        <div class="control-group">
+            <label for="algoSelect">알고리즘 선택:</label>
+            <select id="algoSelect">
+                <option value="1">알고리즘 1: 순차 탐색 (1개씩 비교)</option>
+                <option value="2" selected>알고리즘 2: 이진 분할 정복 (절반씩 비교)</option>
+            </select>
+        </div>
+        <div class="control-group">
+            <label for="speedSelect">진행 속도:</label>
+            <select id="speedSelect">
+                <option value="800">보통 (0.8초)</option>
+                <option value="400">빠름 (0.4초)</option>
+                <option value="1500">느림 (1.5초)</option>
+            </select>
+        </div>
+        <div class="btn-group">
+            <button id="btnInit" class="secondary">상자 생성/초기화</button>
+            <button id="btnStep" class="primary">다음 단계 (1단계씩)</button>
+            <button id="btnAuto" class="primary">자동 실행</button>
+        </div>
+    </div>
+
+    <div class="dashboard">
+        <div>전체 상자 수: <span id="statN">7</span>개</div>
+        <div>현재 비교 횟수: <span id="statCount">0</span>회</div>
+        <div>이론상 최대 비교 횟수: <span id="statMax">3회 (O(log N))</span></div>
+    </div>
+
+    <!-- 양팔저울 SVG -->
+    <div class="scale-area">
+        <svg viewBox="0 0 600 320">
+            <!-- 받침대 -->
+            <polygon points="300,160 260,290 340,290" fill="#64748b"/>
+            <circle cx="300" cy="160" r="10" fill="#334155"/>
+            
+            <!-- 회전하는 지렛대 그룹 -->
+            <g id="scaleBeam" style="transform-origin: 300px 160px; transition: transform 0.4s ease;">
+                <line x1="80" y1="160" x2="520" y2="160" stroke="#334155" stroke-width="8" stroke-linecap="round"/>
+                
+                <!-- 왼쪽 접시 줄 & 받침 -->
+                <line x1="120" y1="160" x2="60" y2="240" stroke="#94a3b8" stroke-width="2"/>
+                <line x1="120" y1="160" x2="180" y2="240" stroke="#94a3b8" stroke-width="2"/>
+                <line x1="40" y1="240" x2="200" y2="240" stroke="#334155" stroke-width="5"/>
+                <text id="leftPanText" x="120" y="265" text-anchor="middle" font-size="13" font-weight="bold" fill="#475569">왼쪽: 0개</text>
+                <g id="leftBoxesGroup"></g>
+
+                <!-- 오른쪽 접시 줄 & 받침 -->
+                <line x1="480" y1="160" x2="420" y2="240" stroke="#94a3b8" stroke-width="2"/>
+                <line x1="480" y1="160" x2="540" y2="240" stroke="#94a3b8" stroke-width="2"/>
+                <line x1="400" y1="240" x2="560" y2="240" stroke="#334155" stroke-width="5"/>
+                <text id="rightPanText" x="480" y="265" text-anchor="middle" font-size="13" font-weight="bold" fill="#475569">오른쪽: 0개</text>
+                <g id="rightBoxesGroup"></g>
+            </g>
+
+            <!-- 저울 밖 대기 영역 -->
+            <g id="outsideBoxesGroup"></g>
+            <text id="outsideText" x="300" y="310" text-anchor="middle" font-size="11" font-weight="bold" fill="#64748b" style="display: none;">저울 밖 (남은 상자)</text>
+        </svg>
+    </div>
+
+    <div class="log-box" id="statusLog">상자를 초기화하고 [다음 단계] 또는 [자동 실행]을 누르세요.</div>
+
+    <div class="boxes-status-section">
+        <h3>전체 상자 상태 (<span id="candidateCount">7</span>개 후보 남음)</h3>
+        <div class="boxes-container" id="boxesContainer"></div>
+    </div>
+</div>
+
+<script>
+    let N = 7;
+    let fakeIndex = 0;
+    let comparisonCount = 0;
+    let candidates = [];
+    let isFinished = false;
+    let autoInterval = null;
+    let currentAlgo = "2";
+    let algo1Index = 1;
+
+    // DOM 요소
+    const boxCountInput = document.getElementById('boxCount');
+    const algoSelect = document.getElementById('algoSelect');
+    const speedSelect = document.getElementById('speedSelect');
+    const btnInit = document.getElementById('btnInit');
+    const btnStep = document.getElementById('btnStep');
+    const btnAuto = document.getElementById('btnAuto');
+    const statN = document.getElementById('statN');
+    const statCount = document.getElementById('statCount');
+    const statMax = document.getElementById('statMax');
+    const boxesContainer = document.getElementById('boxesContainer');
+    const statusLog = document.getElementById('statusLog');
+    const candidateCount = document.getElementById('candidateCount');
+    const scaleBeam = document.getElementById('scaleBeam');
+    const leftPanText = document.getElementById('leftPanText');
+    const rightPanText = document.getElementById('rightPanText');
+    const leftBoxesGroup = document.getElementById('leftBoxesGroup');
+    const rightBoxesGroup = document.getElementById('rightBoxesGroup');
+    const outsideBoxesGroup = document.getElementById('outsideBoxesGroup');
+    const outsideText = document.getElementById('outsideText');
+
+    function findWorstCaseBinaryIndex(n) {
+        let pool = [];
+        for (let i = 0; i < n; i++) pool.push(i);
+        while (pool.length > 1) {
+            const half = Math.floor(pool.length / 2);
+            pool = pool.slice(half, half * 2);
+        }
+        return pool[0];
+    }
+
+    function initSimulation() {
+        clearInterval(autoInterval);
+        autoInterval = null;
+        btnAuto.textContent = '자동 실행';
+
+        N = parseInt(boxCountInput.value, 10);
+        if (isNaN(N) || N < 2) N = 2;
+        if (N > 100) N = 100;
+        boxCountInput.value = N;
+
+        currentAlgo = algoSelect.value;
+        comparisonCount = 0;
+        isFinished = false;
+        algo1Index = 1;
+
+        candidates = [];
+        for (let i = 0; i < N; i++) candidates.push(i);
+
+        if (currentAlgo === "1") {
+            fakeIndex = N - 1;
+            statMax.textContent = `${N - 1}회 (O(N))`;
+        } else {
+            fakeIndex = findWorstCaseBinaryIndex(N);
+            statMax.textContent = `${Math.ceil(Math.log2(N))}회 (O(log N))`;
+        }
+
+        statN.textContent = N;
+        statCount.textContent = '0';
+        candidateCount.textContent = N;
+
+        renderBoxes([]);
+        drawBoxesOnPan([], [], []);
+        setPanTilt(0, 0, 0);
+        statusLog.textContent = `준비 완료: 총 ${N}개의 상자 중 가벼운 상자를 탐색합니다. (최대 비교 횟수 보장)`;
+    }
+
+    function renderBoxes(activeList = [], found = -1) {
+        boxesContainer.innerHTML = '';
+        for (let i = 0; i < N; i++) {
+            const el = document.createElement('div');
+            el.className = 'box-item';
+            el.textContent = i + 1;
+
+            if (found === i) {
+                el.classList.add('fake');
+            } else if (!candidates.includes(i)) {
+                el.classList.add('discarded');
+            } else if (activeList.includes(i)) {
+                el.classList.add('active');
+            }
+            boxesContainer.appendChild(el);
+        }
+        candidateCount.textContent = candidates.length;
+    }
+
+    function drawBoxesOnPan(leftBoxList, rightBoxList, outsideBoxList = []) {
+        leftBoxesGroup.innerHTML = '';
+        rightBoxesGroup.innerHTML = '';
+        outsideBoxesGroup.innerHTML = '';
+
+        const drawPan = (groupElem, list, panCenterX, panBaseY = 238, isOutside = false) => {
+            const count = list.length;
+            if (count === 0) return;
+
+            let boxSize = isOutside ? 18 : 24;
+            let perRow = isOutside ? 5 : 4;
+
+            if (!isOutside) {
+                if (count > 20) { boxSize = 12; perRow = 8; }
+                else if (count > 8) { boxSize = 16; perRow = 6; }
+                else if (count > 3) { boxSize = 20; perRow = 4; }
+            }
+
+            list.forEach((boxId, idx) => {
+                const row = Math.floor(idx / perRow);
+                const col = idx % perRow;
+                const itemsInThisRow = Math.min(perRow, count - row * perRow);
+                
+                const startX = panCenterX - (itemsInThisRow * (boxSize + 2)) / 2;
+                const x = startX + col * (boxSize + 2);
+                const y = panBaseY - (row + 1) * (boxSize + 2);
+
+                const isFake = (isFinished && boxId === fakeIndex);
+
+                const rect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+                rect.setAttribute("x", x);
+                rect.setAttribute("y", y);
+                rect.setAttribute("width", boxSize);
+                rect.setAttribute("height", boxSize);
+                rect.setAttribute("rx", "3");
+                rect.setAttribute("fill", isFake ? "#ef4444" : (isOutside ? "#94a3b8" : "#f59e0b"));
+                rect.setAttribute("stroke", isFake ? "#991b1b" : (isOutside ? "#475569" : "#b45309"));
+                rect.setAttribute("stroke-width", isFake ? "2.5" : "1.5");
+
+                groupElem.appendChild(rect);
+
+                if (boxSize >= 14) {
+                    const text = document.createElementNS("http://www.w3.org/2000/svg", "text");
+                    text.setAttribute("x", x + boxSize / 2);
+                    text.setAttribute("y", y + boxSize / 2 + (boxSize >= 18 ? 4 : 3));
+                    text.setAttribute("text-anchor", "middle");
+                    text.setAttribute("font-size", boxSize >= 20 ? "11" : "9");
+                    text.setAttribute("font-weight", "bold");
+                    text.setAttribute("fill", isFake ? "#ffffff" : (isOutside ? "#ffffff" : "#78350f"));
+                    text.textContent = boxId + 1;
+                    groupElem.appendChild(text);
+                }
+            });
+        };
+
+        drawPan(leftBoxesGroup, leftBoxList, 120);
+        drawPan(rightBoxesGroup, rightBoxList, 480);
+
+        if (outsideBoxList.length > 0) {
+            drawPan(outsideBoxesGroup, outsideBoxList, 300, 290, true);
+            outsideText.style.display = 'block';
+        } else {
+            outsideText.style.display = 'none';
+        }
+    }
+
+    function setPanTilt(angle, leftCount, rightCount) {
+        scaleBeam.style.transform = `rotate(${angle}deg)`;
+        leftPanText.textContent = `왼쪽: ${leftCount}개`;
+        rightPanText.textContent = `오른쪽: ${rightCount}개`;
+    }
+
+    // 알고리즘 1: 순차 탐색
+    function stepSequential() {
+        if (isFinished) return;
+
+        comparisonCount++;
+        statCount.textContent = comparisonCount;
+
+        const leftBox = 0;
+        const rightBox = algo1Index;
+
+        renderBoxes([leftBox, rightBox]);
+        drawBoxesOnPan([leftBox], [rightBox], []);
+
+        if (rightBox === fakeIndex) {
+            // 오른쪽 상자가 가벼움 -> 왼쪽(1번 정상)이 무거워 내려감 (rotate -10deg)
+            setPanTilt(-10, 1, 1);
+            isFinished = true;
+            statusLog.textContent = `🎉 [비교 ${comparisonCount}] 저울이 왼쪽으로 기울었습니다 ➔ 가벼운 상자 [${rightBox + 1}번] 발견! (총 ${comparisonCount}회 완료)`;
+            candidates = [rightBox];
+            renderBoxes([], rightBox);
+            drawBoxesOnPan([leftBox], [rightBox], []);
+            clearInterval(autoInterval);
+            btnAuto.textContent = '자동 실행';
+        } else {
+            setPanTilt(0, 1, 1);
+            statusLog.textContent = `[비교 ${comparisonCount}] 저울 수평 ➔ 1번과 ${rightBox + 1}번 무게 동일 (${rightBox + 1}번 제외)`;
+            candidates = candidates.filter(id => id !== rightBox);
+            algo1Index++;
+        }
+    }
+
+    // 알고리즘 2: 이진 분할 정복
+    function stepDivide() {
+        if (isFinished) return;
+
+        comparisonCount++;
+        statCount.textContent = comparisonCount;
+
+        const total = candidates.length;
+        const half = Math.floor(total / 2);
+
+        const leftGroup = candidates.slice(0, half);
+        const rightGroup = candidates.slice(half, half * 2);
+        const outsideGroup = candidates.slice(half * 2);
+
+        renderBoxes([...leftGroup, ...rightGroup]);
+        drawBoxesOnPan(leftGroup, rightGroup, outsideGroup);
+
+        const leftHasFake = leftGroup.includes(fakeIndex);
+        const rightHasFake = rightGroup.includes(fakeIndex);
+
+        if (leftHasFake) {
+            // 왼쪽 그룹이 가벼움 -> 오른쪽 그룹이 무거워 아래로 내려감 (+10deg 회전)
+            setPanTilt(10, leftGroup.length, rightGroup.length);
+            candidates = leftGroup;
+            statusLog.textContent = `[비교 ${comparisonCount}] 저울이 오른쪽으로 기울었습니다 ➔ 왼쪽 그룹이 더 가볍습니다! (남은 후보: ${candidates.length}개)`;
+        } else if (rightHasFake) {
+            // 오른쪽 그룹이 가벼움 -> 왼쪽 그룹이 무거워 아래로 내려감 (-10deg 회전)
+            setPanTilt(-10, leftGroup.length, rightGroup.length);
+            candidates = rightGroup;
+            statusLog.textContent = `[비교 ${comparisonCount}] 저울이 왼쪽으로 기울었습니다 ➔ 오른쪽 그룹이 더 가볍습니다! (남은 후보: ${candidates.length}개)`;
+        }
+
+        if (candidates.length === 1) {
+            isFinished = true;
+            clearInterval(autoInterval);
+            btnAuto.textContent = '자동 실행';
+            
+            renderBoxes([], candidates[0]);
+            drawBoxesOnPan(leftGroup, rightGroup, outsideGroup);
+            statusLog.textContent = `🎉 가벼운 상자 [${candidates[0] + 1}번] 탐색 완료! (최대 비교 ${comparisonCount}회 달성)`;
+        }
+    }
+
+    function runStep() {
+        if (isFinished) return;
+        if (currentAlgo === "1") {
+            stepSequential();
+        } else {
+            stepDivide();
+        }
+    }
+
+    btnInit.addEventListener('click', initSimulation);
+    algoSelect.addEventListener('change', initSimulation);
+    boxCountInput.addEventListener('change', initSimulation);
+
+    btnStep.addEventListener('click', () => {
+        clearInterval(autoInterval);
+        btnAuto.textContent = '자동 실행';
+        runStep();
+    });
+
+    btnAuto.addEventListener('click', () => {
+        if (autoInterval) {
+            clearInterval(autoInterval);
+            autoInterval = null;
+            btnAuto.textContent = '자동 실행';
+        } else {
+            if (isFinished) initSimulation();
+            btnAuto.textContent = '일시 정지';
+            const speed = parseInt(speedSelect.value, 10);
+            autoInterval = setInterval(() => {
+                if (isFinished) {
+                    clearInterval(autoInterval);
+                    autoInterval = null;
+                    btnAuto.textContent = '자동 실행';
+                } else {
+                    runStep();
+                }
+            }, speed);
+        }
+    });
+
+    initSimulation();
+</script>
+</body>
+</html>
