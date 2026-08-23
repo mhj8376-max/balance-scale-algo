@@ -193,8 +193,8 @@
         <div class="control-group">
             <label for="algoSelect">알고리즘 선택:</label>
             <select id="algoSelect">
-                <option value="1">알고리즘 1: 순차 탐색 (1개씩 비교)</option>
-                <option value="2" selected>알고리즘 2: 이진 분할 정복 (절반씩 비교)</option>
+                <option value="1">알고리즘 1: 2개씩 짝지어 순차 비교</option>
+                <option value="2">알고리즘 2: 이진 분할 정복 (절반씩 비교)</option>
             </select>
         </div>
         <div class="control-group">
@@ -215,7 +215,7 @@
     <div class="dashboard">
         <div>전체 상자 수: <span id="statN">7</span>개</div>
         <div>현재 비교 횟수: <span id="statCount">0</span>회</div>
-        <div>이론상 최대 비교 횟수: <span id="statMax">3회 (O(log N))</span></div>
+        <div>이론상 최대 비교 횟수: <span id="statMax">3회 (⌊N/2⌋회)</span></div>
     </div>
 
     <!-- 양팔저울 SVG -->
@@ -265,10 +265,9 @@
     let candidates = [];
     let isFinished = false;
     let autoInterval = null;
-    let currentAlgo = "2";
-    let algo1Index = 1;
+    let currentAlgo = "1";
+    let algo1PairIndex = 0;
 
-    // DOM 요소
     const boxCountInput = document.getElementById('boxCount');
     const algoSelect = document.getElementById('algoSelect');
     const speedSelect = document.getElementById('speedSelect');
@@ -312,14 +311,15 @@
         currentAlgo = algoSelect.value;
         comparisonCount = 0;
         isFinished = false;
-        algo1Index = 1;
+        algo1PairIndex = 0;
 
         candidates = [];
         for (let i = 0; i < N; i++) candidates.push(i);
 
         if (currentAlgo === "1") {
             fakeIndex = N - 1;
-            statMax.textContent = `${N - 1}회 (O(N))`;
+            const maxComps = Math.floor(N / 2);
+            statMax.textContent = `${maxComps}회 (⌊N/2⌋회)`;
         } else {
             fakeIndex = findWorstCaseBinaryIndex(N);
             statMax.textContent = `${Math.ceil(Math.log2(N))}회 (O(log N))`;
@@ -332,7 +332,7 @@
         renderBoxes([]);
         drawBoxesOnPan([], [], []);
         setPanTilt(0, 0, 0);
-        statusLog.textContent = `준비 완료: 총 ${N}개의 상자 중 가벼운 상자를 탐색합니다. (최대 비교 횟수 보장)`;
+        statusLog.textContent = `준비 완료: 총 ${N}개의 상자 중 가벼운 상자를 탐색합니다. (최대 비교 횟수)`;
     }
 
     function renderBoxes(activeList = [], found = -1) {
@@ -426,34 +426,60 @@
         rightPanText.textContent = `오른쪽: ${rightCount}개`;
     }
 
-    // 알고리즘 1: 순차 탐색
-    function stepSequential() {
+    // 알고리즘 1: 2개씩 짝지어 순차 비교
+    function stepSequentialPair() {
         if (isFinished) return;
 
-        comparisonCount++;
-        statCount.textContent = comparisonCount;
+        const leftBox = algo1PairIndex;
+        const rightBox = algo1PairIndex + 1;
 
-        const leftBox = 0;
-        const rightBox = algo1Index;
+        if (rightBox < N) {
+            comparisonCount++;
+            statCount.textContent = comparisonCount;
 
-        renderBoxes([leftBox, rightBox]);
-        drawBoxesOnPan([leftBox], [rightBox], []);
+            // 홀수 상자일 때 남는 상자(예: 7번 상자)를 저울 밖 대기 영역에 표시
+            const outsideList = (N % 2 !== 0) ? [N - 1] : [];
 
-        if (rightBox === fakeIndex) {
-            // 오른쪽 상자가 가벼움 -> 왼쪽(1번 정상)이 무거워 내려감 (rotate -10deg)
-            setPanTilt(-10, 1, 1);
-            isFinished = true;
-            statusLog.textContent = `🎉 [비교 ${comparisonCount}] 저울이 왼쪽으로 기울었습니다 ➔ 가벼운 상자 [${rightBox + 1}번] 발견! (총 ${comparisonCount}회 완료)`;
-            candidates = [rightBox];
-            renderBoxes([], rightBox);
-            drawBoxesOnPan([leftBox], [rightBox], []);
-            clearInterval(autoInterval);
-            btnAuto.textContent = '자동 실행';
-        } else {
-            setPanTilt(0, 1, 1);
-            statusLog.textContent = `[비교 ${comparisonCount}] 저울 수평 ➔ 1번과 ${rightBox + 1}번 무게 동일 (${rightBox + 1}번 제외)`;
-            candidates = candidates.filter(id => id !== rightBox);
-            algo1Index++;
+            renderBoxes([leftBox, rightBox]);
+            drawBoxesOnPan([leftBox], [rightBox], outsideList);
+
+            if (leftBox === fakeIndex) {
+                setPanTilt(10, 1, 1);
+                isFinished = true;
+                statusLog.textContent = `🎉 [비교 ${comparisonCount}] ${leftBox + 1}번 < ${rightBox + 1}번 ➔ 가벼운 상자 [${leftBox + 1}번] 발견!`;
+                candidates = [leftBox];
+                renderBoxes([], leftBox);
+                drawBoxesOnPan([leftBox], [rightBox], outsideList);
+                clearInterval(autoInterval);
+                btnAuto.textContent = '자동 실행';
+            } else if (rightBox === fakeIndex) {
+                setPanTilt(-10, 1, 1);
+                isFinished = true;
+                statusLog.textContent = `🎉 [비교 ${comparisonCount}] ${leftBox + 1}번 > ${rightBox + 1}번 ➔ 가벼운 상자 [${rightBox + 1}번] 발견!`;
+                candidates = [rightBox];
+                renderBoxes([], rightBox);
+                drawBoxesOnPan([leftBox], [rightBox], outsideList);
+                clearInterval(autoInterval);
+                btnAuto.textContent = '자동 실행';
+            } else {
+                setPanTilt(0, 1, 1);
+                candidates = candidates.filter(id => id !== leftBox && id !== rightBox);
+                algo1PairIndex += 2;
+
+                // 다음 비교 대상이 1개 남은 홀수 상황 (5번 vs 6번 비교 후 7번 확정)
+                if (algo1PairIndex === N - 1) {
+                    statusLog.textContent = `[비교 ${comparisonCount}] ${leftBox + 1}번 == ${rightBox + 1}번 무게 동일 ➔ 남은 [${N}번 상자]가 가벼운 불량 상자입니다!`;
+                    isFinished = true;
+                    candidates = [N - 1];
+                    renderBoxes([], N - 1);
+                    // 저울 위 5, 6번 상자 유지 및 밖의 7번 상자를 가짜(빨간색)로 강조 렌더링
+                    drawBoxesOnPan([leftBox], [rightBox], [N - 1]);
+                    clearInterval(autoInterval);
+                    btnAuto.textContent = '자동 실행';
+                } else {
+                    statusLog.textContent = `[비교 ${comparisonCount}] ${leftBox + 1}번 == ${rightBox + 1}번 무게 동일 (두 상자 제외, 남은 후보 ${candidates.length}개)`;
+                }
+            }
         }
     }
 
@@ -478,12 +504,10 @@
         const rightHasFake = rightGroup.includes(fakeIndex);
 
         if (leftHasFake) {
-            // 왼쪽 그룹이 가벼움 -> 오른쪽 그룹이 무거워 아래로 내려감 (+10deg 회전)
             setPanTilt(10, leftGroup.length, rightGroup.length);
             candidates = leftGroup;
             statusLog.textContent = `[비교 ${comparisonCount}] 저울이 오른쪽으로 기울었습니다 ➔ 왼쪽 그룹이 더 가볍습니다! (남은 후보: ${candidates.length}개)`;
         } else if (rightHasFake) {
-            // 오른쪽 그룹이 가벼움 -> 왼쪽 그룹이 무거워 아래로 내려감 (-10deg 회전)
             setPanTilt(-10, leftGroup.length, rightGroup.length);
             candidates = rightGroup;
             statusLog.textContent = `[비교 ${comparisonCount}] 저울이 왼쪽으로 기울었습니다 ➔ 오른쪽 그룹이 더 가볍습니다! (남은 후보: ${candidates.length}개)`;
@@ -503,7 +527,7 @@
     function runStep() {
         if (isFinished) return;
         if (currentAlgo === "1") {
-            stepSequential();
+            stepSequentialPair();
         } else {
             stepDivide();
         }
